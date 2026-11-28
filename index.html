@@ -159,6 +159,7 @@ dialog{border:0;color:var(--ink)}
 .ownw{display:flex;align-items:center;gap:8px}.ownw span{font-weight:700;color:var(--sub)}
 #own{font-size:24px;font-weight:800;min-height:56px;border:2px solid var(--boost);padding:8px 14px}
 #own:placeholder-shown{background:#fffaf0}
+#own::placeholder{color:#c4b9a4;font-weight:500;opacity:1}
 #own:focus{border:2px solid var(--ink);padding:8px 14px}
 .nmerr{color:var(--bad);font-size:13px;font-weight:700;margin:4px 2px 0}
 .lvq{margin-top:8px}.lvq button{min-width:48px}
@@ -253,7 +254,7 @@ dialog .btns button{min-height:46px;min-width:96px;font-weight:600}
 <details id="more" class="card"><summary>計算の詳細</summary><div id="moreBody"></div></details>
 
 <section class="card">
-<label class="f" for="own" style="margin-top:0">所持アメ</label><div class="ownw"><input id="own" type="number" inputmode="numeric" min="0" placeholder="例: 800"><span>個</span></div>
+<label class="f" for="own" style="margin-top:0">所持アメ</label><p class="nmerr" id="ownErr" hidden style="margin:0 2px 6px">所持アメを入れてください</p><div class="ownw"><input id="own" type="number" inputmode="numeric" min="0" placeholder="例: 800"><span>個</span></div>
 <label class="f" for="lv">今のレベル</label>
 <div class="sl"><output id="lvO"></output><button type="button" data-d="lv:-1" aria-label="今のレベルを下げる">−</button><input id="lv" type="range" min="1" max="69" value="25"><button type="button" data-d="lv:1" aria-label="今のレベルを上げる">＋</button></div>
 <div class="quick lvq"><button type="button" data-lv="lv:15">15</button><button type="button" data-lv="lv:20">20</button><button type="button" data-lv="lv:30">30</button><button type="button" data-lv="lv:40">40</button><button type="button" data-lv="lv:50">50</button><button type="button" data-lv="lv:60">60</button></div>
@@ -416,6 +417,10 @@ function apply(d){
   auto=d.auto!==false;allM=!auto&&d.allM===true;
 }
 function render(){
+  if(allM&&$('own').value!==''){
+    const own0=Math.max(0,Math.floor(num('own',0))),o2=optsFrom({...state(),tg:MAX}),q=sim(o2,own0,MAX,0);
+    $('tg').value=Math.min(MAX,Math.max(o2.L0+1,q.Lb));$('bc').value=own0;
+  }
   $('lvO').innerHTML=`<small>Lv</small>${$('lv').value}`;
   $('tgO').innerHTML=`<small>Lv</small>${$('tg').value}`;
   $('auto').classList.toggle('on',auto);$('allB').classList.toggle('on',allM);
@@ -425,7 +430,7 @@ function render(){
   const own=Math.max(0,Math.floor(num('own',0))),shd=NaN,lim=Math.max(1,num('lim',500));
   const allN=sim(o,0,o.T),allB=sim(o,Infinity,o.T);
   const mb=minBoost(o,own);
-  if(auto)$('bc').value=mb<0?allB.bu:mb;else if(allM)$('bc').value=allB.bu;
+  if(auto)$('bc').value=mb<0?allB.bu:mb;
   const B=Math.max(0,Math.floor(num('bc',0)));
   const rows={};
   const p=sim(o,B,o.T,Infinity,rows);
@@ -644,18 +649,19 @@ async function initStore(){
 
 /* ---- イベント ---- */
 document.querySelectorAll('.sh-body input:not(#nm)').forEach(el=>el.addEventListener('input',()=>{
-  el.classList.remove('bad');
+  el.classList.remove('bad');if(el.id==='own')$('ownErr').hidden=true;
   if(el.id==='bc'){auto=false;allM=false}
+  if(el.id==='tg'&&allM){allM=false}
   if(el.id==='lv'&&+$('tg').value<=+$('lv').value)$('tg').value=+$('lv').value+1;
   render();if(el.id==='lim'||el.id==='days')drawPlans();
 }));
 document.querySelectorAll('[data-d]').forEach(b=>b.addEventListener('click',()=>{
-  const[id,d]=b.dataset.d.split(':');const el=$(id);el.value=Math.min(+el.max,Math.max(+el.min,+el.value+ +d));
+  const[id,d]=b.dataset.d.split(':');const el=$(id);if(id==='tg'&&allM)allM=false;el.value=Math.min(+el.max,Math.max(+el.min,+el.value+ +d));
   if(id==='lv'&&+$('tg').value<=+el.value)$('tg').value=+el.value+1;render();
 }));
 document.querySelectorAll('input[name=bk]').forEach(el=>el.addEventListener('change',()=>{const mini=rad('bk')==='mini';$('bx').value=2;$('bs').value=mini?4:5;$('lim').value=mini?50:500;render();drawPlans()}));
 document.querySelectorAll('[data-lv]').forEach(b=>b.addEventListener('click',()=>{
-  const[id,v]=b.dataset.lv.split(':');$(id).value=v;
+  const[id,v]=b.dataset.lv.split(':');if(id==='tg'&&allM)allM=false;$(id).value=v;
   if(id==='lv'&&+$('tg').value<=+v)$('tg').value=Math.min(70,+v+1);
   if(id==='tg'&&+$('lv').value>=+v)$('lv').value=Math.max(1,+v-1);
   render();
@@ -685,7 +691,7 @@ const nameTaken=(n,exceptId)=>plans.some(p=>p.id!==exceptId&&normName(p.name)===
 function uniqName(base){let n=base,i=2;while(nameTaken(n))n=`${base}${i++}`;return n}
 const sheet=$('sheet');
 function openSheet(name){
-  $('nm').value=name||'';$('nm').classList.remove('bad');$('nmErr').hidden=true;
+  $('nm').value=name||'';$('nm').classList.remove('bad');$('nmErr').hidden=true;$('own').classList.remove('bad');$('ownErr').hidden=true;
   $('more').open=false;
   render();drawActs();drawPlans();
   document.documentElement.classList.add('lock');
@@ -707,7 +713,7 @@ function openNew(){editing=null;apply(NEW0);openSheet('')}
 $('addBtn').addEventListener('click',openNew);
 $('shClose').addEventListener('click',closeSheet);
 $('shSave').addEventListener('click',async()=>{
-  if(!cur){if($('own').value===''){$('own').focus();$('own').classList.add('bad')}return}
+  if(!cur){if($('own').value===''){$('own').focus();$('own').classList.add('bad');$('ownErr').hidden=false}return}
   const n=$('nm').value.trim(),ed=editing;
   const nerr=m=>{$('nm').classList.add('bad');$('nmErr').textContent=m;$('nmErr').hidden=false;$('nm').focus()};
   if(!n){nerr('名前を入れてください');return}
