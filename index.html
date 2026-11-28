@@ -721,7 +721,7 @@ $('shExtra').addEventListener('click',async e=>{
   closeSheet();await addPlan(uniqName((n||'無題')+'（コピー）'));
 });
 $('nm').addEventListener('input',()=>{$('nm').classList.remove('bad');$('nmErr').hidden=true});
-$('nm').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('nm').blur()}});
+$('nm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('nm').blur()}});
 $('items').addEventListener('click',e=>{
   if(e.target.closest('[data-add]')){openNew();return}
   if(e.target.closest('#tgDone')){showDone=!showDone;try{localStorage.setItem('ameShowDone',showDone?'1':'0')}catch(_){}drawPlans();return}
