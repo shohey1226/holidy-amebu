@@ -265,7 +265,8 @@ dialog .btns button{min-height:46px;min-width:96px;font-weight:600}
 <input id="rem" type="number" inputmode="numeric" min="1" placeholder="例: 312">
 <label class="f" for="bc">アメブで使う個数</label>
 <input id="bc" type="number" inputmode="numeric" min="0" value="0">
-<div class="quick"><button type="button" id="auto" class="on">所持で届く最小</button><button type="button" id="allB">全部</button><button type="button" data-q="0">0</button><button type="button" data-q="100">100</button><button type="button" data-q="300">300</button><button type="button" data-q="500">500</button></div>
+<div class="quick"><button type="button" id="auto" class="on">アメブ最小</button><button type="button" id="allB">手持ち全部</button><button type="button" data-q="0">0</button><button type="button" data-q="100">100</button><button type="button" data-q="300">300</button><button type="button" data-q="500">500</button></div>
+<p class="note" id="bcHint" style="margin-top:8px"></p>
 <label class="f">性格</label>
 <div class="seg">
 <label><input type="radio" name="nt" value="118"><span>EXP▲▲</span></label>
@@ -316,7 +317,7 @@ dialog .btns button{min-height:46px;min-width:96px;font-weight:600}
 <div class="cfgb help">
 <h3>1. ポケモンを追加</h3>
 <p>「＋ 追加」を押して、<b>名前</b>と<b>所持アメ</b>を入れます（どちらも必須）。今のLvと目標Lvは、スライダーか下の数字ボタンで選びます。</p>
-<p>アメブで使う個数は「<b>所持で届く最小</b>」（手持ちのアメで届く、いちばん少ないアメブ数）か「<b>全部</b>」（全部アメブで上げる）が便利です。画面上の結果バーに、アメブと通常アメの個数とかけらがすぐ出ます。「計算の詳細」を開くと、Lvごとの内訳も見られます。</p>
+<p>アメブで使う個数は、「<b>アメブ最小</b>」（所持アメで目標Lvに届く、いちばん少ないアメブ数）か、「<b>手持ち全部</b>」（所持アメを全部アメブで使い、目標Lvを届くところまで自動で上げる）が便利です。ボタンの下に、今どう計算しているかが出ます。画面上の結果バーに、アメブと通常アメの個数とかけらがすぐ出ます。「計算の詳細」を開くと、Lvごとの内訳も見られます。</p>
 <h3>2. 計画を整える</h3>
 <p>アメブは<b>リストの上から順に</b>使う前提です。「≡」をドラッグして順番を変えられます。</p>
 <p>えんぴつで編集、ゴミ箱で削除です。消してしまっても、下に出る「元に戻す」で数秒以内なら戻せます。</p>
@@ -426,7 +427,7 @@ function render(){
   $('auto').classList.toggle('on',auto);$('allB').classList.toggle('on',allM);
   const o=opts(),out=$('out');
   if(!(o.T>o.L0)){cur=null;out.innerHTML=`<p class="err">目標レベルを今のレベルより大きくしてください。</p>`;$('moreBody').innerHTML='';drawActs();save();return}
-  if($('own').value===''){cur=null;out.innerHTML=`<div class="sum"><div class="chip b"><span>アメブ</span><strong>—</strong></div><div class="chip n"><span>通常</span><strong>—</strong></div></div><div class="line2"><span>所持アメを入れると計算します</span><span>Lv${o.L0}→${o.T}</span></div>`;$('moreBody').innerHTML='';drawActs();save();return}
+  if($('own').value===''){cur=null;$('bcHint').textContent='';out.innerHTML=`<div class="sum"><div class="chip b"><span>アメブ</span><strong>—</strong></div><div class="chip n"><span>通常</span><strong>—</strong></div></div><div class="line2"><span>所持アメを入れると計算します</span><span>Lv${o.L0}→${o.T}</span></div>`;$('moreBody').innerHTML='';drawActs();save();return}
   const own=Math.max(0,Math.floor(num('own',0))),shd=NaN,lim=Math.max(1,num('lim',500));
   const allN=sim(o,0,o.T),allB=sim(o,Infinity,o.T);
   const mb=minBoost(o,own);
@@ -434,6 +435,9 @@ function render(){
   const B=Math.max(0,Math.floor(num('bc',0)));
   const rows={};
   const p=sim(o,B,o.T,Infinity,rows);
+  $('bcHint').textContent=auto?(mb===0?`所持アメ${f(own)}個なら、通常アメだけで目標Lv${o.T}に届きます（アメブ0個）。`:mb<0?`全部アメブにしても、目標Lv${o.T}には所持アメが${f(allB.bu-own)}個足りません。`:`所持アメ${f(own)}個で目標Lv${o.T}に届く、いちばん少ないアメブ数です。`)
+    :allM?`所持アメ${f(own)}個を全部アメブで使います。届くのはLv${o.T}なので、目標をLv${o.T}にしました${p.bu<own?`（実際に使うのは${f(p.bu)}個）`:''}。`
+    :`アメブ${f(p.bu)}個${B>p.bu?`（入力${f(B)}個のうち必要な分だけ）`:''}、残り${f(p.nu)}個を通常アメで計算しています。`;
   const sh=p.bsh+p.nsh,lack=p.tot-own,scale=Math.max(p.tot,own,1);
   const reach=sim(o,Math.min(B,own),MAX,Math.max(0,own-Math.min(B,own)));
   cur={from:o.L0,mid:p.Lb,to:o.T,boost:p.bu,normal:p.nu,bsh:p.bsh,nsh:p.nsh,kind:rad('bk'),inp:state()};
