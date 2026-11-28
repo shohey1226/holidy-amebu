@@ -103,14 +103,14 @@ th:first-child,td:first-child{text-align:left}
 .items li.over{background:var(--over);border-radius:12px;border-top-color:transparent}
 .items li.over.cur{box-shadow:inset 0 0 0 2px var(--norm)}
 .tag,.badge{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:4px;padding:0 5px;margin-left:5px;vertical-align:2px;white-space:nowrap}
-.tag{background:var(--norm)}.badge{background:var(--rausch)}
+.tag{background:var(--norm)}.badge{background:var(--rausch)}.badge.lack{background:var(--bad)}
 .items .ld{padding:2px 0;min-width:0;overflow:hidden}
 .items .nm{display:block;font-weight:800;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .items .meta{display:block;font-size:12px;color:var(--sub);line-height:1.45}
 .items .meta b{color:var(--rausch);font-weight:800;font-size:13px}
 .g{display:grid;grid-template-columns:3em 4.8em 4.4em 4.6em;justify-content:start;gap:1px 4px;font-size:12px;color:var(--sub);margin-top:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .g .k{font-weight:800}.g .k.b{color:var(--rausch)}.g .k.n{color:var(--norm)}
-.g b{color:var(--ink);font-weight:800}.g .v{text-align:right;color:var(--ink)}.g .c{text-align:right}.g small{font-size:10px;margin-left:1px}
+.g b{color:var(--ink);font-weight:800}.g .v{text-align:right;color:var(--ink)}.g .c{text-align:right}.g .c.lk,.g .c.lk b{color:var(--bad)!important;font-weight:800}.g small{font-size:10px;margin-left:1px}
 .hd{align-self:stretch;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--sub);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px}
 .items li.drag{background:var(--card);border-radius:12px;box-shadow:0 10px 24px rgba(36,64,106,.22);position:relative;z-index:3;transition:none}
 .items li.drag .hd{cursor:grabbing;color:var(--ink)}
@@ -349,7 +349,7 @@ dialog .btns button{min-height:46px;min-width:96px;font-weight:600}
 <dialog id="imgDlg" aria-labelledby="imgT">
 <div class="sh-head"><span style="width:64px"></span><h2 id="imgT">計画の画像</h2><button type="button" id="imgClose">閉じる</button></div>
 <div class="cfgb" style="padding-top:12px"><img id="imgOut" alt="アメブ計画の画像" style="-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;width:100%;border-radius:12px;border:1px solid var(--line);display:block">
-<button type="button" id="imgShare" class="save" style="width:100%;min-height:48px;margin-top:12px;border-radius:12px">保存</button>
+<div class="row" style="margin-top:12px"><button type="button" id="imgCopy" style="min-height:48px;border-radius:12px;font-weight:700">コピー</button><button type="button" id="imgShare" class="save" style="min-height:48px;border-radius:12px">保存</button></div>
 <p class="note" id="imgNote">Safariでは画像を長押しして「写真に追加」でも保存できます。</p></div>
 </dialog>
 
@@ -506,6 +506,7 @@ function remSh(p){
   return Math.round((+p.bsh||0)*Math.max(0,b-u)/Math.max(1,b));
 }
 function lvAt(p,u){if(!p.inp)return null;try{const o=optsFrom(p.inp);return sim(o,u,o.T).Lb}catch(e){return null}}
+const lackOf=p=>{const o=p.inp&&p.inp.own;if(o===undefined||o==='')return 0;return Math.max(0,(+p.boost||0)+(+p.normal||0)-(+o||0))};
 const key=p=>p.order!=null?+p.order:+p.created||0;
 const sortP=()=>plans.sort((a,b)=>key(a)-key(b));
 function schedule(){
@@ -528,9 +529,9 @@ function drawPlans(){
     const now=!F&&u?lvAt(p,u):null;
     return `${cut}<li data-id="${esc(p.id)}" class="${editing&&editing.id===p.id?'cur ':''}${F?'done':''}${ov?' over':''}">${F?'<span></span>':'<span class="hd" aria-label="ドラッグで並べ替え">≡</span>'}
    <div class="ld"><span class="nm">${esc(p.name)}${editing&&editing.id===p.id?'<span class="tag">編集中</span>':''}${ov?`<span class="badge">${ov>=remOf(p)?'全部はみ出し':f(ov)+'個はみ出し'}</span>`:''}</span>
-   ${(()=>{const B=+p.boost||0,Nn=+p.normal||0,mid=p.mid!=null?+p.mid:(B?lvAt(p,B):+p.from),st=!F&&u?(now||+p.from):+p.from;let h='<span class="g">';
-     if(B)h+=`<span class="k b">アメブ</span><span>Lv${st}→${mid??'?'}</span><span class="c">${!F&&u?`<small>残</small><b>${f(remOf(p))}</b>`:`<b>${f(B)}</b><small>個</small>`}</span><span class="v">${fm(F?p.bsh:remSh(p))}</span>`;
-     if(Nn)h+=`<span class="k n">通常</span><span>Lv${B?(mid??'?'):+p.from}→${+p.to}</span><span class="c">${f(Nn)}<small>個</small></span><span class="v">${p.nsh!=null?fm(p.nsh):'—'}</span>`;
+   ${(()=>{const B=+p.boost||0,Nn=+p.normal||0,lk=F?0:lackOf(p),mid=p.mid!=null?+p.mid:(B?lvAt(p,B):+p.from),st=!F&&u?(now||+p.from):+p.from;let h='<span class="g">';
+     if(B)h+=`<span class="k b">アメブ</span><span>Lv${st}→${mid??'?'}</span><span class="c${lk&&!Nn?' lk':''}" ${lk&&!Nn?`title="アメが${f(lk)}個足りません"`:''}>${!F&&u?`<small>残</small><b>${f(remOf(p))}</b>`:`<b>${f(B)}</b><small>個</small>`}</span><span class="v">${fm(F?p.bsh:remSh(p))}</span>`;
+     if(Nn)h+=`<span class="k n">通常</span><span>Lv${B?(mid??'?'):+p.from}→${+p.to}</span><span class="c${lk?' lk':''}" ${lk?`title="アメが${f(lk)}個足りません"`:''}>${f(Nn)}<small>個</small></span><span class="v">${p.nsh!=null?fm(p.nsh):'—'}</span>`;
      if(!B&&!Nn)h+=`<span class="k">—</span><span>Lv${+p.from}→${+p.to}</span><span></span><span></span>`;
      return h+`</span>${p.kind==='mini'?'<span class="meta">ミニアメブ</span>':''}`})()}</span></div>
    <span class="ac"><button type="button" data-ld="${esc(p.id)}" aria-label="編集">${IC.ed}</button><button type="button" data-del="${esc(p.id)}" class="del" aria-label="削除">${IC.del}</button></span></li>`};
@@ -705,7 +706,7 @@ function openSheet(name){
   render();drawActs();drawPlans();
   document.documentElement.classList.add('lock');
   if(sheet.showModal)sheet.showModal();else sheet.setAttribute('open','');
-  $('shT').parentElement.nextElementSibling.scrollTop=0;
+  const sb=document.querySelector('#sheet .sh-body');sb.scrollTop=0;requestAnimationFrame(()=>{sb.scrollTop=0});setTimeout(()=>{sb.scrollTop=0},60);
 }
 function closeSheet(){
   if(!sheet.open||sheet.classList.contains('closing'))return;
@@ -858,7 +859,7 @@ async function makeImage(){
     T(r.p.name,P+70,y+50,34,'#24406a',800);
     if(r.ov){x.font=`800 34px ${F}`;const nw=x.measureText(r.p.name).width;const lab=r.ov>=remOf(r.p)?'全部はみ出し':f(r.ov)+'個はみ出し';x.font=`700 20px ${F}`;const lw=x.measureText(lab).width+20;rr(P+82+nw,y+22,lw,34,8,'#e8590c');T(lab,P+92+nw,y+46,20,'#fff',700)}
     let ly=y+50;
-    r.L.forEach(l=>{ly+=46;T(l.k,P+70,ly,26,l.c,800);T(l.lv,P+190,ly,26,'#6b7f99');T(f(l.n)+'個',P+620,ly,26,'#24406a',800,'right');T(l.sh!=null?fm(l.sh):'—',W-P-36,ly,26,'#24406a',700,'right')});
+    const lk=lackOf(r.p);r.L.forEach((l,li)=>{ly+=46;const red=lk>0&&li===r.L.length-1;T(l.k,P+70,ly,26,l.c,800);T(l.lv,P+190,ly,26,'#6b7f99');T(f(l.n)+'個',P+620,ly,26,red?'#d63c3c':'#24406a',800,'right');T(l.sh!=null?fm(l.sh):'—',W-P-36,ly,26,'#24406a',700,'right')});
     y+=rowH(r);
     if(i<rows.length-1){x.strokeStyle='#f5ead3';x.lineWidth=2;x.beginPath();x.moveTo(P+24,y-4);x.lineTo(W-P-24,y-4);x.stroke()}
   });
@@ -933,6 +934,15 @@ async function makeRunImage(){
 $('shot').addEventListener('click',makeImage);
 $('shotRun').addEventListener('click',makeRunImage);
 $('imgClose').addEventListener('click',()=>$('imgDlg').close());
+$('imgCopy').addEventListener('click',async()=>{
+  const note=$('imgNote');
+  try{
+    if(!navigator.clipboard||!window.ClipboardItem)throw 0;
+    const data=imgBlob?imgBlob:await new Promise(r=>{const c=document.createElement('canvas');const im=$('imgOut');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);c.toBlob(r,'image/png')});
+    await navigator.clipboard.write([new ClipboardItem({'image/png':data})]);
+    note.textContent='画像をコピーしました。LINEやXの入力欄に貼り付けできます。';
+  }catch(e){note.textContent='この画面では画像をコピーできませんでした。「保存」を使ってください。'}
+});
 $('imgShare').addEventListener('click',async()=>{
   if(!imgBlob)return;const name=`holiday-amebu-${Date.now()}.png`;
   try{const a=document.createElement('a');a.href=URL.createObjectURL(imgBlob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('imgNote').textContent='ダウンロードしました（iPhoneはファイルアプリの「ダウンロード」、パソコンはダウンロードフォルダ）。'}
