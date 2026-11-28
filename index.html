@@ -308,6 +308,11 @@ dialog .btns button{min-height:46px;min-width:96px;font-weight:600}
 </div>
 <p class="note">900: ミニリュウ・ヨーギラス系／1080: ライコウ・エンテイ・スイクンなど。900以上は近似値。</p>
 <p class="note">ここの設定は、すべてのポケモンの計算と実行タブの枠に使われます。</p>
+<h3 style="font-size:15px;margin:20px 0 6px">データ</h3>
+<p class="note" style="margin:0 0 8px">アメブリストをCSVファイルに書き出したり、CSVから読み込んだりできます。Excelやスプレッドシートでも開けます。</p>
+<div class="row"><button type="button" id="csvOut" style="min-height:46px;font-weight:700">CSVで書き出し</button><button type="button" id="csvIn" style="min-height:46px;font-weight:700">CSVから読み込み</button></div>
+<input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+<p class="note" id="csvNote" style="margin-top:6px">読み込みは今のリストに追加します。同じ名前のポケモンは飛ばします。</p>
 <button type="button" id="cfgReset" style="width:100%;min-height:46px;margin-top:14px;border-color:var(--bad);color:var(--bad);font-weight:700">初期設定に戻す</button>
 </div>
 </dialog>
@@ -326,7 +331,7 @@ dialog .btns button{min-height:46px;min-width:96px;font-weight:600}
 <p>今日やる分が自動で並びます。アメブを使ったら「使った」、数が違ったら「数を変える」で実際の数を入れます。間違えたら「取り消し」で戻せます。</p>
 <p>1日の終わりに「◯日目を終える」を押して確認すると、やり残しは翌日以降に回ります。</p>
 <h3>4. 設定（歯車）</h3>
-<p>アメブ／ミニアメブ、1日の上限、ホリデー日数などを変えられます。「初期設定に戻す」で元に戻せます。設定を変えても、登録済みのポケモンの個数は登録したときのままなので、合わせたいときは編集して保存し直してください。</p>
+<p>アメブ／ミニアメブ、1日の上限、ホリデー日数などを変えられます。「初期設定に戻す」で元に戻せます。アメブリストのCSV書き出し・読み込みもここからできます（端末を変えるときのバックアップにも）。設定を変えても、登録済みのポケモンの個数は登録したときのままなので、合わせたいときは編集して保存し直してください。</p>
 <h3>保存について</h3>
 <p>データはこのブラウザに保存されます。ほかの端末やブラウザとは共有されず、ブラウザのデータを消すとリストも消えます。</p>
 <p class="note">個数やかけらは計算上の目安です。</p>
@@ -611,8 +616,8 @@ async function commitOrder(ids){
   if(rs.some(r=>r.status==='rejected'))$('store').textContent='並べ替えの保存に失敗しました';
 }
 function lsPlans(w){try{if(w)localStorage.setItem(LSK,JSON.stringify(plans));else{plans=JSON.parse(localStorage.getItem(LSK)||'[]');sortP()}}catch(e){}}
-async function addPlan(name){
-  const item={...cur,name:name||`Lv${cur.from}→${cur.to}`,created:Date.now()};
+async function addPlan(name,given){
+  const item=given||{...cur,name:name||`Lv${cur.from}→${cur.to}`,created:Date.now()};
   if(col){try{await col.add(item);return}catch(e){$('store').textContent=e&&e.code==='quota_exceeded'?'保存上限です':''}}
   plans.push({...item,id:'l'+item.created});lsPlans(true);drawPlans();
 }
@@ -779,6 +784,46 @@ const endDrag=()=>{
 };
 IT.addEventListener('pointerup',endDrag);IT.addEventListener('pointercancel',endDrag);
 $('toastUndo').addEventListener('click',undoDel);
+/* ---- CSV ---- */
+const COLS=['名前','今のLv','目標Lv','次のLvまでのEXP','所持アメ','アメブ方式','性格','経験値タイプ','アメブ','通常','アメブかけら','通常かけら','使ったアメブ'];
+const NAT={'118':'EXP▲▲','100':'なし','82':'EXP▼▼'},NATR={'EXP▲▲':'118','なし':'100','EXP▼▼':'82'};
+const csvCell=v=>{v=String(v??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function parseCSV(t){const rows=[];let r=[],c='',q=false;t=t.replace(/^﻿/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;else if(ch===','){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);rows.push(r);r=[];c=''}else c+=ch}
+  if(c!==''||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()!==''))}
+function planFromInp(name,inp,used){
+  const o=optsFrom(inp),own=Math.max(0,Math.floor(+inp.own||0));
+  if(!(o.T>o.L0))return null;
+  let B;if(inp.allM){const q=sim(optsFrom({...inp,tg:MAX}),own,MAX,0);inp.tg=String(Math.min(MAX,Math.max(o.L0+1,q.Lb)));B=own}
+  const o2=optsFrom(inp);
+  if(inp.auto){const mb=minBoost(o2,own);B=mb<0?sim(o2,Infinity,o2.T).bu:mb}else if(!inp.allM)B=Math.max(0,Math.floor(+inp.bc||0));
+  inp.bc=String(B);const p=sim(o2,B,o2.T);
+  const it={from:o2.L0,mid:p.Lb,to:o2.T,boost:p.bu,normal:p.nu,bsh:p.bsh,nsh:p.nsh,kind:inp.bk,inp,name,created:Date.now()};
+  if(used>0)it.log=[{d:0,n:Math.min(used,p.bu)}];return it}
+$('csvOut').addEventListener('click',async()=>{
+  if(!plans.length){$('csvNote').textContent='書き出すポケモンがありません。';return}
+  const lines=[COLS.join(',')].concat(plans.map(p=>{const i=p.inp||{};const mode=i.auto?'最小':i.allM?'手持ち全部':'指定';
+    return[p.name,p.from,p.to,i.rem||'',i.own||'',mode,NAT[i.nt]||'なし',{'1':'600','1.5':'900','1.8':'1080','2.2':'1320'}[i.ty]||'600',p.boost,p.normal,p.bsh,p.nsh??'',usedOf(p)].map(csvCell).join(',')}));
+  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}),d=new Date(),name=`holiday-amebu-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.csv`;
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('csvNote').textContent=`${plans.length}件を ${name} に書き出しました。`}catch(e){$('csvNote').textContent='書き出せませんでした。'}
+});
+$('csvIn').addEventListener('click',()=>$('csvFile').click());
+$('csvFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  let rows;try{rows=parseCSV(await file.text())}catch(err){$('csvNote').textContent='ファイルを読めませんでした。';return}
+  const h=rows.shift()||[],ix=k=>h.findIndex(x=>x.trim()===k);
+  if(ix('名前')<0||ix('今のLv')<0||ix('目標Lv')<0){$('csvNote').textContent='このアプリで書き出したCSVを選んでください（「名前」「今のLv」「目標Lv」の列が必要です）。';return}
+  const g=(r,k)=>{const i=ix(k);return i<0?'':(r[i]||'').trim()};const cfg=cfgState();
+  let ok=0,skip=0,bad=0;const tys={'600':'1','900':'1.5','1080':'1.8','1320':'2.2'};
+  for(const r of rows){const name=g(r,'名前');if(!name){bad++;continue}if(nameTaken(name)){skip++;continue}
+    const mode=g(r,'アメブ方式');const own=g(r,'所持アメ');
+    const inp={...cfg,lv:g(r,'今のLv'),tg:g(r,'目標Lv'),rem:g(r,'次のLvまでのEXP'),own:own||'0',bc:g(r,'アメブ個数')||g(r,'アメブ')||'0',nt:NATR[g(r,'性格')]||'100',ty:tys[g(r,'経験値タイプ')]||'1',auto:mode==='最小',allM:mode==='手持ち全部'};
+    const it=planFromInp(name,inp,+g(r,'使ったアメブ')||0);if(!it){bad++;continue}
+    it.created=Date.now()+ok;await addPlan(name,it);if(!col)plans.forEach(()=>{});ok++}
+  $('csvNote').textContent=`${ok}件を追加しました。`+(skip?`同じ名前の${skip}件は飛ばしました。`:'')+(bad?`読めない行が${bad}件ありました。`:'');
+});
 let imgBlob=null;
 async function makeImage(){
   const act=plans.filter(p=>!fin(p));if(!act.length){toast('画像にする計画がありません',false);return}
