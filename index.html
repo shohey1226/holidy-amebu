@@ -831,37 +831,58 @@ function showImg(c,title){
   c.toBlob(b=>{imgBlob=b},'image/png');$('imgDlg').showModal();
 }
 async function makeRunImage(){
-  const n=N(),d=D(),lim=LIM(),{days,over}=schedule();
-  const byDay=[];for(let k=1;k<=n;k++){const L=[];
-    if(k<=d)plans.forEach(p=>{const s=ents(p).filter(e=>e.d===k).reduce((a,e)=>a+(+e.n||0),0);if(s)L.push({name:p.name,n:s,done:true})});
-    if(k>=d)(days[k]||[]).forEach(t=>L.push({name:t.p.name,n:t.n,done:false}));
-    byDay.push(L)}
-  const ovL=Object.entries(over).map(([id,k])=>{const p=plans.find(x=>x.id===id);return p?{name:p.name,n:k}:null}).filter(Boolean);
+  const n=N(),d=0,lim=LIM();
+  const shOf=(p,u0,k)=>{if(p.inp){try{const o=optsFrom(p.inp);return sim(o,u0+k,o.T).bsh-sim(o,u0,o.T).bsh}catch(e){}}return Math.round((+p.bsh||0)*k/Math.max(1,+p.boost||0))};
+  const byDay=Array.from({length:n},()=>[]),ovL=[];let day=1,left=lim;
+  for(const p of plans){let r=+p.boost||0,u=0;
+    while(r>0){if(day>n){ovL.push({name:p.name,n:r,sh:shOf(p,u,r)});break}if(left<=0){day++;left=lim;continue}
+      const k=Math.min(r,left);byDay[day-1].push({name:p.name,n:k,sh:shOf(p,u,k)});r-=k;left-=k;u+=k}}
   if(!byDay.some(L=>L.length)&&!ovL.length){toast('画像にする日程がありません',false);return}
   try{await document.fonts.ready}catch(e){}
-  const F='"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif',W=1080,P=48,LH=50,HH=96;
-  const CW=(W-P*2-24)/2,bh=L=>HH+Math.max(1,L.length)*LH;
-  const blocks=byDay.map((L,i)=>({t:`${i+1}日目`,L,ov:false,today:i+1===d}));if(ovL.length)blocks.push({t:'入りきらない',L:ovL,ov:true,today:false});
-  const top=P+70+30,cy=[top,top];blocks.forEach(b=>{const k=cy[0]<=cy[1]?0:1;b.x=P+k*(CW+24);b.y=cy[k];cy[k]+=bh(b.L)+24});
-  const H=Math.max(cy[0],cy[1])+P+20;
+  const F='"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif',W=1080,H=1350,P=56;
+  const PAL=[['#ffe6c7','#b45309'],['#d9ecfd','#1d64a8'],['#d8f1e1','#17663f'],['#fde0ea','#a61e52'],['#e9e2fb','#5b35b0'],['#fbf0c0','#7a5c00'],['#d3f1ee','#0f6b63'],['#fddcd6','#a8281b']];
+  const HUE=[30,210,145,340,262,48,175,8];
+  const colorAt=i=>{if(i<PAL.length)return PAL[i];const k=Math.floor(i/PAL.length),h=(HUE[i%PAL.length]+k*21)%360,l=k%2?84:91;return[`hsl(${h},78%,${l}%)`,`hsl(${h},62%,${k%2?26:32}%)`]};
+  const col={};let ci=0;[...byDay.flat(),...ovL].forEach(e=>{if(!(e.name in col))col[e.name]=colorAt(ci++)});
+  const all=[...byDay.flat(),...ovL],totN=byDay.flat().reduce((a,e)=>a+e.n,0),totS=byDay.flat().reduce((a,e)=>a+(e.sh||0),0);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const rr=(X,Y,w,h,r,fill,stroke,lw=2)=>{x.beginPath();x.roundRect(X,Y,w,h,r);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.stroke()}};
-  const T=(t,X,Y,size,col,w=500,al='left',max)=>{x.font=`${w} ${size}px ${F}`;x.fillStyle=col;x.textAlign=al;if(max){while(x.measureText(t).width>max&&t.length>1)t=t.slice(0,-2)+'…'}x.fillText(t,X,Y)};
+  const T=(t,X,Y,size,cl,w=500,al='left',max)=>{x.font=`${w} ${size}px ${F}`;x.fillStyle=cl;x.textAlign=al;if(max){while(x.measureText(t).width>max&&t.length>1)t=t.slice(0,-2)+'…'}x.fillText(t,X,Y);return x.measureText(t).width};
+  const candy=(cx,cy,r,cl)=>{x.fillStyle=cl;[[-1],[1]].forEach(([s])=>{x.beginPath();x.moveTo(cx+s*r*.7,cy);x.lineTo(cx+s*r*1.8,cy-r*.8);x.lineTo(cx+s*r*1.8,cy+r*.8);x.closePath();x.fill()});x.beginPath();x.arc(cx,cy,r,0,7);x.fill()};
   x.fillStyle='#fff7e8';x.fillRect(0,0,W,H);
-  T('ホリデーアメブ',P,P+44,44,'#24406a',800);T(`${n}日間の日程・1日${f(lim)}個`,W-P,P+44,24,'#6b7f99',500,'right');
-  blocks.forEach(b=>{const h=bh(b.L),X=b.x,Y=b.y;
-    rr(X,Y,CW,h,22,b.ov?'#fff0e0':'#fff',b.today?'#ff9f1c':'#efdfbf',b.today?4:2);
-    T(b.t,X+24,Y+48,30,b.ov?'#e8590c':'#24406a',800);
-    if(b.today){x.font=`800 30px ${F}`;const tw=x.measureText(b.t).width;rr(X+36+tw,Y+22,76,34,10,'#ff9f1c');T('今日',X+74+tw,Y+46,19,'#fff',800,'center')}
-    if(!b.ov){const tot=b.L.reduce((a,e)=>a+e.n,0);T(`${f(tot)}/${f(lim)}`,X+CW-24,Y+48,22,'#6b7f99',700,'right');
-      rr(X+24,Y+64,CW-48,8,4,'#f5ead3');if(tot)rr(X+24,Y+64,Math.max(8,(CW-48)*Math.min(1,tot/lim)),8,4,'#ff9f1c')}
-    let ly=Y+HH+6;
-    if(!b.L.length)T('予定なし',X+24,ly+8,24,'#6b7f99');
-    b.L.forEach(e=>{const col=e.done?'#4fa3e0':b.ov?'#e8590c':'#ff9f1c';x.beginPath();x.arc(X+34,ly,7,0,7);x.fillStyle=col;x.fill();
-      x.font=`800 26px ${F}`;const nw=x.measureText(f(e.n)).width;
-      T(e.name+(e.done?' ✓':''),X+52,ly+9,26,e.done?'#6b7f99':'#24406a',700,'left',CW-100-nw);T(f(e.n),X+CW-24,ly+9,26,'#24406a',800,'right');ly+=LH});
+  // header
+  T('ホリデーアメブ',P,P+40,40,'#24406a',800);T(`${n}日間のアメブ日程`,W-P,P+40,24,'#6b7f99',700,'right');
+  // summary
+  const sy=P+70,sh=150,bw=(W-P*2-20)/2;
+  rr(P,sy,bw,sh,24,'#24406a');rr(P+bw+20,sy,bw,sh,24,'#ffffff','#efdfbf');
+  T('アメブ合計',P+32,sy+48,24,'#c9d3e6',700);candy(P+50,sy+106,13,'#ff9f1c');
+  let w1=T(f(totN),P+84,sy+124,60,'#fff',800);T('個',P+92+w1,sy+124,26,'#c9d3e6',700);
+  T('かけら合計',P+bw+52,sy+48,24,'#6b7f99',700);T(fm(totS),P+bw+52,sy+124,60,'#24406a',800);
+  // rows layout
+  const top=sy+sh+28,bottom=H-P-36,DC=128,RC=150,CX=P+24+DC,CW=W-P-24-RC-CX,CH=48,G=10;
+  const mc=x;const chipW=e=>{mc.font=`700 25px ${F}`;const a=mc.measureText(e.name).width;mc.font=`800 25px ${F}`;return Math.ceil(a+mc.measureText(f(e.n)).width+80)};
+  const rows=byDay.map((L,i)=>({day:i+1,L,ov:false}));if(ovL.length)rows.push({day:0,L:ovL,ov:true});
+  rows.forEach(r=>{let lx=0,ln=1;r.pos=r.L.map(e=>{const w=Math.min(chipW(e),CW);if(lx&&lx+w>CW){ln++;lx=0}const q={e,x:lx,line:ln-1,w};lx+=w+G;return q});r.need=Math.max(ln*(CH+G)-G,64)+28});
+  const need=rows.reduce((a,r)=>a+r.need,0),extra=Math.max(0,(bottom-top-16)-need)/rows.length;
+  rows.forEach(r=>r.h=r.need+extra);
+  rr(P,top,W-P*2,Math.max(bottom-top,need+16),26,'#fff','#efdfbf');
+  let y=top+8;
+  rows.forEach((r,i)=>{
+    const mid=y+r.h/2;
+    if(r.ov){rr(P+10,y+2,W-P*2-20,r.h-4,18,'#fff0e0');T('はみ出し',P+28,mid-4,24,'#e8590c',800);T('入りきらない分',P+28,mid+22,15,'#e8590c',700)}
+    else{const w=T(String(r.day),P+30,mid+18,52,'#24406a',800);T('日目',P+36+w,mid+16,20,'#6b7f99',700)}
+    const cl=r.pos.length?Math.max(...r.pos.map(q=>q.line))+1:1,cy0=mid-(cl*(CH+G)-G)/2;
+    if(!r.L.length)T('予定なし',CX,mid+9,24,'#b8ad98',500);
+    r.pos.forEach(q=>{const X=CX+q.x,Y=cy0+q.line*(CH+G),e=q.e,[bg,fg]=r.ov?['#ffe3cc','#c2410c']:col[e.name]||PAL[0];
+      rr(X,Y,q.w,CH,24,bg);x.font=`800 25px ${F}`;const nw=x.measureText(f(e.n)).width;
+      T(e.name,X+18,Y+33,25,fg,700,'left',q.w-nw-74);candy(X+q.w-16-nw-22,Y+24,7,fg);T(f(e.n),X+q.w-16,Y+33,25,fg,800,'right')});
+    const ts=r.L.reduce((a,e)=>a+(e.sh||0),0),tn=r.L.reduce((a,e)=>a+e.n,0);
+    if(r.L.length){T(fm(ts),W-P-30,mid+(r.ov||tn===lim?12:2),30,r.ov?'#e8590c':'#24406a',800,'right');T('かけら',W-P-30,mid-(r.ov||tn===lim?22:30),18,'#6b7f99',700,'right');
+      if(!r.ov&&tn!==lim)T(`${f(tn)}/${f(lim)}個`,W-P-30,mid+32,18,'#6b7f99',700,'right')}
+    y+=r.h;
+    if(i<rows.length-1){x.strokeStyle='#f3e7cf';x.lineWidth=2;x.beginPath();x.moveTo(P+24,y);x.lineTo(W-P-24,y);x.stroke()}
   });
-  T('ホリデーアメブで作成',W/2,H-P+14,20,'#6b7f99',500,'center');
+  T('ホリデーアメブ',W-P,H-P+8,18,'#b0a690',700,'right');
   showImg(c,'日程の画像');
 }
 $('shot').addEventListener('click',makeImage);
